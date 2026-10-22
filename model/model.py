@@ -87,3 +87,46 @@ class RMSNorm(nn.Module):
 
     def forward(self,x):
         return self.weight * self._norm(x.float()).type_as(x)
+
+
+def percompute_freqs_cis(dim:init,end(32*1024),rope_base, rope_scaling:Optional[dict]=None):
+    freqs, attn_factor = (1.0/(rope_base**(torch.arange(0,dim,2)[:(dim//2)].float()/dim), 1.0)
+
+    if rope_scaling is not None:
+        orig_max,factor,beta_fast,beta_slow = (
+            rope_scaling["original_max_position_embeddings"],
+            rope_scaling["factor"],
+            rope_scaling["beta_fast"],
+            rope_scaling["beta_slow"],
+        )
+
+        # 推断长度大于训练长度，使用缩放
+        if end > orig_max:
+            inv_dim=lambda b:(dim*math.log(orig_max/(b*2*math.pi)))/(2*math.log(rope_base))
+            # 划分高低维
+            # low：不需要缩放的高频部分
+            # hight：需要缩放的低频部分
+            low,high = (max(math.floor(inv_dim(beta_fast)),0), min(math.ceil(inv_dim(beta_slow)),dim//2))
+
+            ramp = torch.clamp((torch.arange(dim // 2, device = freqs.device).float() - low)/max(high-low,0.001),0,1))
+
+            freqs = fres*(1-ramp+ramp/factor)
+
+        # 根据end,生成位置索引t
+        t = torch.arange(end, device=freqs.device).float()
+
+        # 计算外积，将t和频率部分相乘，得到每个位置的旋转角度
+        freqs = torch.outer(t, freqs).float()
+
+        freqs_cos = (
+            torch.cat([torch.cos(freqs), torch.cos(freqs)], dim=-1) * attn_factor
+        )
+
+        freqs_sin = torch.cat([torch.sin(freqs), torch.sin(freqs)], dim=-1) * attn_factor
+
+        return freqs_cos, freqs_sin
+
+
+# 编写RoPE
+def apply_rotary_pos_emb(q, k, cos, sin, position_ids=None, unsqueeze_dim=1):
+    
