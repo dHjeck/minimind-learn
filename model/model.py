@@ -73,6 +73,7 @@ class MokioMindConfig(PretrainedConfig):
 
 
 import torch
+import math
 import torch.nn as nn
 
 class RMSNorm(nn.Module):
@@ -89,8 +90,8 @@ class RMSNorm(nn.Module):
         return self.weight * self._norm(x.float()).type_as(x)
 
 
-def percompute_freqs_cis(dim:init,end(32*1024),rope_base, rope_scaling:Optional[dict]=None):
-    freqs, attn_factor = (1.0/(rope_base**(torch.arange(0,dim,2)[:(dim//2)].float()/dim), 1.0)
+def percompute_freqs_cis(dim:int,end:(32*1024),rope_base, rope_scaling:Optional[dict]=None):
+    freqs, attn_factor = (1.0/(rope_base**(torch.arange(0,dim,2)[:(dim//2)].float()/dim), 1.0))
 
     if rope_scaling is not None:
         orig_max,factor,beta_fast,beta_slow = (
@@ -108,25 +109,34 @@ def percompute_freqs_cis(dim:init,end(32*1024),rope_base, rope_scaling:Optional[
             # hight：需要缩放的低频部分
             low,high = (max(math.floor(inv_dim(beta_fast)),0), min(math.ceil(inv_dim(beta_slow)),dim//2))
 
-            ramp = torch.clamp((torch.arange(dim // 2, device = freqs.device).float() - low)/max(high-low,0.001),0,1))
+            ramp = torch.clamp((torch.arange(dim // 2, device = freqs.device).float() - low)/max(high-low,0.001),0,1)
 
-            freqs = fres*(1-ramp+ramp/factor)
+            freqs = freqs*(1-ramp+ramp/factor)
 
         # 根据end,生成位置索引t
-        t = torch.arange(end, device=freqs.device).float()
+    t = torch.arange(end, device=freqs.device).float()
 
-        # 计算外积，将t和频率部分相乘，得到每个位置的旋转角度
-        freqs = torch.outer(t, freqs).float()
+    # 计算外积，将t和频率部分相乘，得到每个位置的旋转角度
+    freqs = torch.outer(t, freqs).float()
 
-        freqs_cos = (
-            torch.cat([torch.cos(freqs), torch.cos(freqs)], dim=-1) * attn_factor
-        )
+    freqs_cos = (
+        torch.cat([torch.cos(freqs), torch.cos(freqs)], dim=-1) * attn_factor
+    )
 
-        freqs_sin = torch.cat([torch.sin(freqs), torch.sin(freqs)], dim=-1) * attn_factor
+    freqs_sin = torch.cat([torch.sin(freqs), torch.sin(freqs)], dim=-1) * attn_factor
 
-        return freqs_cos, freqs_sin
+    return freqs_cos, freqs_sin
 
 
 # 编写RoPE
 def apply_rotary_pos_emb(q, k, cos, sin, position_ids=None, unsqueeze_dim=1):
-    
+    # []
+    def rotate_half(x):
+        return torch.cat(
+            (-x[..., x.shape[-1] // 2 :], x[..., : x.shape[-1] // 2]), dim = -1
+        )
+
+    q_embed = (q * cos.unsqueeze(unsqueeze_dim)) + (rotate_half(q) * sin.unsqueeze(unsqueeze_dim))
+    k_embed = (k * cos.unsqueeze(unsqueeze_dim)) + (rotate_half(k) * sin.unsqueeze(unsqueeze_dim))
+    return q_embed, k_embed
+
