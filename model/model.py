@@ -1,5 +1,8 @@
 from transformers import PretrainedConfig
-
+import torch
+import math
+import torch.nn as nn
+from typing import Optional, Tuple
 
 class MokioMindConfig(PretrainedConfig):
     model_type = "mokiomind"
@@ -72,10 +75,6 @@ class MokioMindConfig(PretrainedConfig):
         )
 
 
-import torch
-import math
-import torch.nn as nn
-
 class RMSNorm(nn.Module):
     def __init__(self,dim:int,eps:float=1e-5):
         super().__init__()
@@ -108,7 +107,8 @@ def percompute_freqs_cis(dim:int,end:(32*1024),rope_base, rope_scaling:Optional[
             # low：不需要缩放的高频部分
             # hight：需要缩放的低频部分
             low,high = (max(math.floor(inv_dim(beta_fast)),0), min(math.ceil(inv_dim(beta_slow)),dim//2))
-
+            # 计算缩放因子
+            # low之前，ramp为0，high之后，ramp为1，中间线性变化
             ramp = torch.clamp((torch.arange(dim // 2, device = freqs.device).float() - low)/max(high-low,0.001),0,1)
 
             freqs = freqs*(1-ramp+ramp/factor)
@@ -130,8 +130,9 @@ def percompute_freqs_cis(dim:int,end:(32*1024),rope_base, rope_scaling:Optional[
 
 # 编写RoPE
 def apply_rotary_pos_emb(q, k, cos, sin, position_ids=None, unsqueeze_dim=1):
-    # []
+    # [a,b] -> [-b,a]
     def rotate_half(x):
+        # x.shape[-1]去除最后一维，x[..., : x.shape[-1] // 2]表示前半部分，x[..., x.shape[-1] // 2 :]表示后半部分
         return torch.cat(
             (-x[..., x.shape[-1] // 2 :], x[..., : x.shape[-1] // 2]), dim = -1
         )
@@ -139,4 +140,47 @@ def apply_rotary_pos_emb(q, k, cos, sin, position_ids=None, unsqueeze_dim=1):
     q_embed = (q * cos.unsqueeze(unsqueeze_dim)) + (rotate_half(q) * sin.unsqueeze(unsqueeze_dim))
     k_embed = (k * cos.unsqueeze(unsqueeze_dim)) + (rotate_half(k) * sin.unsqueeze(unsqueeze_dim))
     return q_embed, k_embed
+
+
+def repeat_kv(x:torch.Tensor, n_rep:int)->torch.Tensor:
+    bs,slen,num_key_value_heads,head_dim = x.shape
+    if n_rep == 1:
+        return x
+    return x[:,:,:,None,:].expand(bs,slen,num_key_value_heads,n_rep,head_dim).reshape(bs,slen,num_key_value_heads*n_rep,head_dim)
+
+
+class Attention(nn.Module):
+    def __init__(self, args:MokioMindConfig):
+        super().__init__()
+
+        self.num_key_vlaue_heads=args.num_key_value_heads if args.num_key_value_heads is None else args.num_attention_heads
+
+        assert args.hidden_size % args.num_attention_heads == 0, "hidden_size must be divisible by num_attention_heads"
+
+        self.n_local = args.num_attention_heads
+        self.num_key_vlaue_heads=args.num_key_value_heads
+        self.n_rep = self.n_local // self.num_key_vlaue_heads
+        self.head_dim = args.hidden_size // args.num_attention_heads
+
+        self.q_proj = nn.Linear(args.hidden_size,args.num_attention_heads*self.head_dim,bias=False)
+        self.k_proj = nn.Linear(args.hidden_size,self.num_key_vlaue_heads*self.head_dim,bias=False)
+        self.v_proj = nn.Linear(args.hidden_size,self.num_key_vlaue_heads*self.head_dim,bias=False)
+
+        self.o_proj = nn.Linear(args.num_attention_heads*self.head_dim,args.hidden_size,bias=False)
+
+
+        self.attn_dropout = nn.Dropout(args.dropout)
+        self.resid_dropout = nn.Dropout(args.dropout)
+        self.droupout = args.dropout
+
+        self.flash=hasattr(torch.nn.functional,'scaled_dot_product_attention') and args.flash_attention
+
+    def forward(self, x:torch.Tensor,position_embdding:Tuple[torch.Tensor,torch.Tensor],past_key_value:Optional[Tuple[torch.Tensor,torch.Tensor]]=None,attention_mask:Optional[torch.Tensor]=None,use_cache=False, attention_mask:Optional[torch.Tensor]=None,)->torch.Tensor:
+    # 投影，计算Q K V 
+    # 把输入拆分成多个头，用view
+    # q和k，使用roPE
+    # 对于k和v，使用repeat（注意力使用kv cache）
+    # 进行attention计算，
+    # 最后拼接头，输出投影，返回
+
 
