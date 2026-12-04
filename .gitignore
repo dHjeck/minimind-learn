@@ -9,3 +9,6 @@ wheels/
 # Virtual environments
 .venv
 .acl-recovery
+
+# Obsidian dynamic workspace state
+.obsidian/workspace.json
