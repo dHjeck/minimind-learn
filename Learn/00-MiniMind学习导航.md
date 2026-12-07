@@ -17,15 +17,19 @@ created: 2026-12-04
 ## 1. 宏观架构
 - [[Learn/大模型架构|大模型架构：从标准 Transformer 到现代 LLM（Decoder-Only）]]
 
-## 2. 归一化机制（Normalization）
+## 2. 深层稳定双基石：归一化（Normalization）与残差连接
 - [[Learn/BatchNorm|BatchNorm（批归一化）]] —— 跨样本按列，CV 常用
 - [[Learn/LayerNorm|LayerNorm（层归一化）]] —— 跨特征按行，标准 Transformer 标配
 - [[Learn/RMSNorm|RMSNorm（均方根归一化）]] —— 去掉均值平移，现代 LLM / MiniMind 标配
+- [[Learn/残差连接与ResNet思想|残差连接（ResNet 思想）]] —— 前向原稿打补丁防退化，反向 `1 +` 梯度高速公路防消失
 
-## 3. 位置编码与注意力机制（Attention）
+## 3. 词嵌入、位置编码与注意力机制（Attention）
+- [[Learn/词嵌入与自注意力机制|词嵌入与自注意力机制：从静态词义到动态语境（3B1B 笔记）]]
+- [[Learn/Self-Attention缩放点积注意力|Self-Attention：缩放点积公式、因果掩码与双 Softmax 防串台]]
 - [[Learn/RoPE与YaRN|RoPE（旋转位置编码）与 YaRN 长度外推]]
+- [[Learn/GQA与KVCache|GQA（分组查询注意力）、KV Cache 与 Attention 完整 6 步流]]
+- [[Learn/线性层与大模型参数本质|线性层（nn.Linear）工作原理与大模型参数记忆库本质]]
 - [[docs/rope-and-multi-head-attention|RoPE 与多头注意力学习笔记（详细公式推导）]]
-- *待解锁*：`GQA 分组查询注意力、Causal Mask 与 KV Cache`（对应 `Attention.forward`）
 
 ## 4. 前馈网络与训练工程（待解锁）
 - *待解锁*：`激活函数演进与 SwiGLU / MoE 前馈网络`

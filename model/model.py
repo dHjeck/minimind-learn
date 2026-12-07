@@ -3,6 +3,7 @@ import torch
 import math
 import torch.nn as nn
 from typing import Optional, Tuple
+from torch.nn import functional as F
 
 class MokioMindConfig(PretrainedConfig):
     model_type = "mokiomind"
@@ -89,7 +90,7 @@ class RMSNorm(nn.Module):
         return self.weight * self._norm(x.float()).type_as(x)
 
 
-def percompute_freqs_cis(dim:int,end:(32*1024),rope_base, rope_scaling:Optional[dict]=None):
+def percompute_freqs_cis(dim:int,end:int=int(32*1024),rope_base:float=1e6, rope_scaling:Optional[dict]=None):
     freqs, attn_factor = (1.0/(rope_base**(torch.arange(0,dim,2)[:(dim//2)].float()/dim), 1.0))
 
     if rope_scaling is not None:
@@ -175,12 +176,53 @@ class Attention(nn.Module):
 
         self.flash=hasattr(torch.nn.functional,'scaled_dot_product_attention') and args.flash_attention
 
-    def forward(self, x:torch.Tensor,position_embdding:Tuple[torch.Tensor,torch.Tensor],past_key_value:Optional[Tuple[torch.Tensor,torch.Tensor]]=None,attention_mask:Optional[torch.Tensor]=None,use_cache=False, attention_mask:Optional[torch.Tensor]=None,)->torch.Tensor:
-    # 投影，计算Q K V 
-    # 把输入拆分成多个头，用view
-    # q和k，使用roPE
-    # 对于k和v，使用repeat（注意力使用kv cache）
-    # 进行attention计算，
-    # 最后拼接头，输出投影，返回
+    def forward(self, x:torch.Tensor,position_embdding:Tuple[torch.Tensor,torch.Tensor],past_key_value:Optional[Tuple[torch.Tensor,torch.Tensor]]=None,use_cache=False, attention_mask:Optional[torch.Tensor]=None,):
+        # 投影，计算Q K V 
+        bsz, seq_len,_=x.shape
+        xq,xk,xv = self.q_proj(x),self.k_proj(x),self.v_proj(x)
+        # 把输入拆分成多个头，用view
+        xq = xq.view(bsz, seq_len, self.n_local, self.head_dim)
+        xk = xk.view(bsz, seq_len, self.num_key_vlaue_heads, self.head_dim)
+        xv = xv.view(bsz, seq_len, self.num_key_vlaue_heads, self.head_dim)
+        # q和k，使用roPE
+        cos,sin = position_embdding
+        xq,xk=apply_rotary_pos_emb(xq,xk,cos[:seq_len],sin[:seq_len])
+        # 对于k和v，使用repeat（注意力使用kv cache）
+        if past_key_value is not None:
+            xk = torch.cat([past_key_value[0], xk], dim=1)
+            xv = torch.cat([past_key_value[1], xv], dim=1)
+        past_key_value = (xk, xv) if use_cache else None
+
+        xq,xk,xv = (
+            xq.transpose(1,2),
+
+            repeat_kv(xk,self.n_rep).transpose(1,2),
+            repeat_kv(xv,self.n_rep).transpose(1,2),
+        )
+        # 进行attention计算，
+        if self.flash and seq_len > 1 and (attention_mask is None or torch.all(attention_mask==1)):
+            attn_mask = (
+                None if attention_mask is None else attention_mask.view(bsz, 1, 1, seq_len).expand(bsz, self.n_local_heads, seq_len, seq_len).bool()
+            )
+            output = F.scaled_dot_product_attention(xq, xk, xv, attn_mask, dropout_p=self.droupout if self.training else 0.0, is_causal=True)
+        else:
+            scores = (xq @ xk.transpose(-2, -1)) / math.sqrt(self.head_dim)
+            scores = socres+torch.triu(torch.full((seq_len, seq_len), float("-inf"), device=scores.device), diagonal=1
+                                       ).unsqueeze(0).unsqueeze(0)
+        # 最后拼接头，输出投影，返回
+            if attention_mask is not None:
+                extended_attention_mask = attention_mask.unsqueeze(1).unsqueeze(2)
+                extended_attention_mask = (1.0 - extended_attention_mask) * -1e9
+                scores = socres + extended_attention_mask
+            else:
+                socres = F.softmax(socres.float(),dim=-1).type_as(xq)
+                scores= self.attn_dropout(scores)
+                output = scores @ xv
+        
+        output= output.transpose(1,2).reshape(bsz, seq_len,-1)
+        output = self.resid_dropout(self.o_proj(output))
+        return output, past_key_value
+
+
 
 
