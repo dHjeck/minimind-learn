@@ -32,12 +32,14 @@ created: 2026-12-04
 - [[Learn/线性层与大模型参数本质|线性层（nn.Linear）工作原理与大模型参数记忆库本质]]
 - [[docs/rope-and-multi-head-attention|RoPE 与多头注意力学习笔记（详细公式推导）]]
 
-## 4. 前馈网络、正则化与训练工程
+## 4. 前馈网络、正则化与预训练工程
 - [[Learn/FFN前馈网络与SwiGLU|FFN 前馈网络与 SwiGLU]] —— 静态知识库、激活函数演进（Sigmoid/ReLU/SiLU）与 `8/3` 升维黄金比例
 - [[Learn/Dropout与过拟合正则化|Dropout 随机失活与过拟合]] —— 训练绑沙袋防抱大腿 vs 推理全员满血上阵
-- *代码已完成，理论待复盘*：`整网组装（Block / register_buffer / Weight Tying 权重共享）`
-- *代码已完成，理论待复盘*：`Tokenizer 特殊符号（BOS/EOS/PAD）、-100 掩码与自回归错位（Shift-by-1）`
-- *待解锁*：`交叉熵损失（MLE）、AdamW 与预训练循环（trainer_pertrain.py）`
+- [[Learn/交叉熵损失函数|交叉熵损失函数（Cross-Entropy）]] —— $-\ln(p)$ 扣分尺、开局 $\ln(6400)\approx 8.76$ 验算、`-100` 掩码与错位预测
+- [[Learn/余弦退火学习率调度|余弦退火学习率调度（Cosine Annealing）]] —— 梯度下降步长控制，利用 $\cos(\pi \cdot t/T)$ 从 `100%` 平滑退火至 `10%`
+- [[Learn/混合精度训练与GradScaler|混合精度训练（AMP）与 GradScaler]] —— `16位` 算矩阵 + `32位` 存底稿，先放大救微小梯度再缩小改表（`FP16` vs `BF16`）
+- *代码已完成，理论待复盘*：`整网组装细节（register_buffer 与 Weight Tying 首尾权重共享）`
+- *待解锁*：`AdamW 优化器、梯度裁剪/累积与预训练主循环（trainer_pertrain.py）`
 - *进阶选修*：`MoE 混合专家前馈网络`
 
 ---
@@ -47,6 +49,6 @@ created: 2026-12-04
 - [x] `RoPE` & `YaRN` 旋转频率预计算与旋转注入（`model/model.py`）
 - [x] `Attention`（GQA + KV Cache + FlashAttention / 手写因果掩码）（`model/model.py`）
 - [x] `FeedForward`（`SwiGLU` 门控前馈网络）（`model/model.py`）
-- [x] `MokioMindBlock` / `MokioMindModel` / `MokioMindForCausalLM`（约 `25.83M` 参数，前向传播已跑通！）
-- [x] `PretrainDataset` 预训练数据集初版（`dataset/lm_dataset.py`，待修缩进与安装 `datasets`）
-- [ ] `trainer/trainer_ulits.py` & `trainer/trainer_pertrain.py`（预训练工具与训练主循环）
+- [x] `MokioMindBlock` / `MokioMindModel` / `MokioMindForCausalLM`（`25.83M` 参数 + 自回归错位交叉熵损失）
+- [x] `PretrainDataset` 预训练数据集与 Tokenizer 对接（`dataset/lm_dataset.py`）
+- [x] `trainer/trainer_utils.py` & `trainer/trainer_pertrain.py`（预训练全链路已在微型测试集跑通！）

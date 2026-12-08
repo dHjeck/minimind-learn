@@ -80,4 +80,5 @@ class RMSNorm(nn.Module):
 ## 相关笔记
 - 演进前身：[[Learn/LayerNorm|LayerNorm（层归一化）]]、[[Learn/BatchNorm|BatchNorm（批归一化）]]
 - 高频防混对比：[[Learn/RMSNorm与Softmax双归一化辨析|RMSNorm 与 Softmax：两种“归一化”本质辨析]]
+- 混合精度下的 `.float()` 全局视角：[[Learn/混合精度训练与GradScaler|混合精度训练（AMP）与 GradScaler 放大器]]
 - 所在位置：[[Learn/大模型架构|大模型架构（Pre-Norm 位置说明）]]
