@@ -2,9 +2,11 @@ from transformers import PretrainedConfig
 import torch
 import math
 import torch.nn as nn
-from typing import Optional, Tuple
+from typing import Optional, Tuple, Union
 from torch.nn import functional as F
 from transformers.activations import ACT2FN
+from transformers import PreTrainedModel, GenerationMixin
+from transformers.modeling_outputs import CausalLMOutputWithPast
 
 class MokioMindConfig(PretrainedConfig):
     model_type = "mokiomind"
@@ -85,14 +87,14 @@ class RMSNorm(nn.Module):
         self.weight = nn.Parameter(torch.ones(dim))
     
     def _norm(self,x):
-        return torch.rsqrt(x.pow(2).mean(-1,keepdim=True)+self.eps)
+        return x * torch.rsqrt(x.pow(2).mean(-1,keepdim=True)+self.eps)
 
     def forward(self,x):
         return self.weight * self._norm(x.float()).type_as(x)
 
 
 def percompute_freqs_cis(dim:int,end:int=int(32*1024),rope_base:float=1e6, rope_scaling:Optional[dict]=None):
-    freqs, attn_factor = (1.0/(rope_base**(torch.arange(0,dim,2)[:(dim//2)].float()/dim), 1.0))
+    freqs, attn_factor = 1.0 / (rope_base ** (torch.arange(0, dim, 2)[: (dim // 2)].float() / dim)), 1.0
 
     if rope_scaling is not None:
         orig_max,factor,beta_fast,beta_slow = (
@@ -155,7 +157,7 @@ class Attention(nn.Module):
     def __init__(self, args:MokioMindConfig):
         super().__init__()
 
-        self.num_key_vlaue_heads=args.num_key_value_heads if args.num_key_value_heads is None else args.num_attention_heads
+        self.num_key_vlaue_heads = args.num_attention_heads if args.num_key_value_heads is None else args.num_key_value_heads
 
         assert args.hidden_size % args.num_attention_heads == 0, "hidden_size must be divisible by num_attention_heads"
 
@@ -201,24 +203,26 @@ class Attention(nn.Module):
             repeat_kv(xv,self.n_rep).transpose(1,2),
         )
         # 进行attention计算，
-        if self.flash and seq_len > 1 and (attention_mask is None or torch.all(attention_mask==1)):
-            attn_mask = (
-                None if attention_mask is None else attention_mask.view(bsz, 1, 1, seq_len).expand(bsz, self.n_local_heads, seq_len, seq_len).bool()
+        if self.flash and seq_len > 1 and past_key_value is None and (attention_mask is None or torch.all(attention_mask == 1)):
+            output = F.scaled_dot_product_attention(
+                xq, xk, xv,
+                attn_mask=None,
+                dropout_p=self.droupout if self.training else 0.0,
+                is_causal=True,
             )
-            output = F.scaled_dot_product_attention(xq, xk, xv, attn_mask, dropout_p=self.droupout if self.training else 0.0, is_causal=True)
         else:
             scores = (xq @ xk.transpose(-2, -1)) / math.sqrt(self.head_dim)
-            scores = socres+torch.triu(torch.full((seq_len, seq_len), float("-inf"), device=scores.device), diagonal=1
+            scores = scores+torch.triu(torch.full((seq_len, seq_len), float("-inf"), device=scores.device), diagonal=1
                                        ).unsqueeze(0).unsqueeze(0)
         # 最后拼接头，输出投影，返回
             if attention_mask is not None:
                 extended_attention_mask = attention_mask.unsqueeze(1).unsqueeze(2)
                 extended_attention_mask = (1.0 - extended_attention_mask) * -1e9
-                scores = socres + extended_attention_mask
-            else:
-                socres = F.softmax(socres.float(),dim=-1).type_as(xq)
-                scores= self.attn_dropout(scores)
-                output = scores @ xv
+                scores = scores + extended_attention_mask
+            # else:
+            scores = F.softmax(scores.float(),dim=-1).type_as(xq)
+            scores= self.attn_dropout(scores)
+            output = scores @ xv
         
         output= output.transpose(1,2).reshape(bsz, seq_len,-1)
         output = self.resid_dropout(self.o_proj(output))
@@ -244,7 +248,7 @@ class FeedForward(nn.Module):
         self.act_fn = ACT2FN[args.hidden_act]
     # 前向传播
     def forward(self, x):
-        return self.dropout(self.down_proj(self.act_fn(self.up_proj(x))*self.gate_proj(x)))
+        return self.dropout(self.down_proj(self.act_fn(self.gate_proj(x)) * self.up_proj(x)))
 
     
 # block
@@ -252,7 +256,7 @@ class MokioMindBlock(nn.Module):
     def __init__(self, layer_id:int, config:MokioMindConfig):
         super().__init__()
         self.num_attention_heads = config.num_attention_heads
-        self.hidden_size = config.hiddent_size
+        self.hidden_size = config.hidden_size
         self.head_dim = self.hidden_size // self.num_attention_heads
         self.attn = Attention(config)
 
@@ -273,3 +277,116 @@ class MokioMindBlock(nn.Module):
         hidden_states = residual + hidden_states
         hidden_states = hidden_states + self.mlp(self.post_attention_layernorm(hidden_states))
         return hidden_states, present_key_value
+
+# model
+class MokioMindModel(nn.Module):
+    def __init__(self, config:MokioMindConfig):
+        super().__init__()
+        self.vocab_size,self.num_hidden_layers=(
+            config.vocab_size,
+            config.num_hidden_layers
+        )
+
+        self.embed_tokens = nn.Embedding(config.vocab_size, config.hidden_size)
+
+        self.dropout = nn.Dropout(config.dropout)
+
+        self.layers = nn.ModuleList(
+            [MokioMindBlock(i,config) for i in range(self.num_hidden_layers)]
+        )
+
+        self.norm = RMSNorm(config.hidden_size, eps=config.rms_norm_eps)
+
+        # RoPE预计算
+        freqs_cos, freqs_sin = percompute_freqs_cis(
+            dim=config.hidden_size//config.num_attention_heads,
+            end=config.max_position_embeddings,
+            rope_base=config.rope_theta,
+            rope_scaling=config.rope_scaling
+        )
+
+        self.register_buffer("freqs_cos", freqs_cos, persistent=False)
+        self.register_buffer("freqs_sin", freqs_sin, persistent=False)
+
+    def forward(
+            self,
+            input_ids: Optional[torch.LongTensor] = None,
+            attention_mask: Optional[torch.FloatTensor] = None,
+            past_key_values: Optional[Tuple[Tuple[torch.FloatTensor]]] = None,
+            use_cache: Optional[bool] = False,
+            **kwargs,
+    ):
+        batch_size,seq_len = input_ids.shape
+
+        if  hasattr(
+            past_key_values, "layers"
+        ):
+            past_key_values = None
+        past_key_values = past_key_values or [None] * len(self.layers)
+
+        start_pos = (
+            past_key_values[0][0].shape[1] if past_key_values[0] is not None else 0
+        )
+
+        hidden_states = self.dropout(self.embed_tokens(input_ids))
+
+        position_embdding = (
+            self.freqs_cos[start_pos : start_pos + seq_len],
+            self.freqs_sin[start_pos : start_pos + seq_len]
+        )
+
+        presents=[]
+
+        for layer_idx, (layer, past_key_value) in enumerate(
+            zip(self.layers, past_key_values)
+        ):
+            hidden_states, present = layer(
+                hidden_states,
+                position_embdding,
+                past_key_value=past_key_value,
+                use_cache=use_cache,
+                attention_mask=attention_mask
+            )
+            presents.append(present)
+        hidden_states = self.norm(hidden_states)
+
+        return hidden_states, presents
+
+class MokioMindForCausalLM(PreTrainedModel, GenerationMixin):
+    config_class = MokioMindConfig
+
+    def __init__(self, config: MokioMindConfig):
+        self.config = config
+        super().__init__(config)
+        self.model = MokioMindModel(config)
+        self.lm_head = nn.Linear(config.hidden_size, config.vocab_size, bias=False)
+        # 权重共享
+        # 输出层权重和嵌入层权重共享
+        self.model.embed_tokens.weight = self.lm_head.weight
+        self.OUTPUT = CausalLMOutputWithPast()
+
+    def forward(self,input_ids: Optional[torch.LongTensor] = None, 
+                attention_mask: Optional[torch.FloatTensor] = None, 
+                past_key_values: Optional[Tuple[Tuple[torch.FloatTensor]]] = None, 
+                use_cache: Optional[bool] = False, 
+                logits_to_keep:Union[int,torch.Tensor]=0,
+                **args):
+        hidden_states, past_key_values = self.model(
+            input_ids=input_ids,
+            attention_mask=attention_mask,
+            past_key_values=past_key_values,
+            use_cache=use_cache,
+            **args
+        )
+        slice_indices = (
+            slice(-logits_to_keep, None)
+            if isinstance(logits_to_keep, int)
+            else logits_to_keep
+            )
+        logits = self.lm_head(hidden_states)[:, slice_indices, :]
+
+        self.OUTPUT.__setattr__("last_hidden_state", hidden_states)
+        self.OUTPUT.__setattr__("logits", logits)
+        self.OUTPUT.__setattr__("past_key_values", past_key_values)
+
+        return self.OUTPUT
