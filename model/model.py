@@ -245,4 +245,31 @@ class FeedForward(nn.Module):
     # 前向传播
     def forward(self, x):
         return self.dropout(self.down_proj(self.act_fn(self.up_proj(x))*self.gate_proj(x)))
+
     
+# block
+class MokioMindBlock(nn.Module):
+    def __init__(self, layer_id:int, config:MokioMindConfig):
+        super().__init__()
+        self.num_attention_heads = config.num_attention_heads
+        self.hidden_size = config.hiddent_size
+        self.head_dim = self.hidden_size // self.num_attention_heads
+        self.attn = Attention(config)
+
+        self.layer_id = layer_id
+        self.input_layernorm = RMSNorm(config.hidden_size, eps=config.rms_norm_eps)
+        self.post_attention_layernorm = RMSNorm(config.hidden_size, eps=config.rms_norm_eps)
+        self.mlp = FeedForward(config)
+
+    def forward(self,hidden_states,position_embdding,past_key_value=None,use_cache=False,attention_mask=None):
+        residual = hidden_states
+        hidden_states,present_key_value = self.attn(
+            self.input_layernorm(hidden_states),
+            position_embdding,
+            past_key_value=past_key_value,
+            use_cache=use_cache,
+            attention_mask=attention_mask
+        )
+        hidden_states = residual + hidden_states
+        hidden_states = hidden_states + self.mlp(self.post_attention_layernorm(hidden_states))
+        return hidden_states, present_key_value
