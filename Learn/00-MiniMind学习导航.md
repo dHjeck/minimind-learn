@@ -21,6 +21,7 @@ created: 2026-12-04
 - [[Learn/BatchNorm|BatchNorm（批归一化）]] —— 跨样本按列，CV 常用
 - [[Learn/LayerNorm|LayerNorm（层归一化）]] —— 跨特征按行，标准 Transformer 标配
 - [[Learn/RMSNorm|RMSNorm（均方根归一化）]] —— 去掉均值平移，现代 LLM / MiniMind 标配
+- [[Learn/RMSNorm与Softmax双归一化辨析|RMSNorm 与 Softmax 辨析]] —— 特征稳压（保方向）vs 概率分蛋糕（加和为 1）
 - [[Learn/残差连接与ResNet思想|残差连接（ResNet 思想）]] —— 前向原稿打补丁防退化，反向 `1 +` 梯度高速公路防消失
 
 ## 3. 词嵌入、位置编码与注意力机制（Attention）
@@ -31,7 +32,9 @@ created: 2026-12-04
 - [[Learn/线性层与大模型参数本质|线性层（nn.Linear）工作原理与大模型参数记忆库本质]]
 - [[docs/rope-and-multi-head-attention|RoPE 与多头注意力学习笔记（详细公式推导）]]
 
-## 4. 前馈网络与训练工程（待解锁）
-- *待解锁*：`激活函数演进与 SwiGLU / MoE 前馈网络`
+## 4. 前馈网络、正则化与训练工程
+- [[Learn/FFN前馈网络与SwiGLU|FFN 前馈网络与 SwiGLU]] —— 静态知识库、激活函数演进（Sigmoid/ReLU/SiLU）与 `8/3` 升维黄金比例
+- [[Learn/Dropout与过拟合正则化|Dropout 随机失活与过拟合]] —— 训练绑沙袋防抱大腿 vs 推理全员满血上阵
+- *待解锁*：`MoE 混合专家前馈网络与整网组装（Block & CausalLM）`
 - *待解锁*：`Tokenizer（BPE）与自回归错位数据集（Shift-by-1）`
 - *待解锁*：`交叉熵损失（MLE）、AdamW 与预训练循环`
