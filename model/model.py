@@ -162,7 +162,6 @@ class Attention(nn.Module):
         assert args.hidden_size % args.num_attention_heads == 0, "hidden_size must be divisible by num_attention_heads"
 
         self.n_local = args.num_attention_heads
-        self.num_key_vlaue_heads=args.num_key_value_heads
         self.n_rep = self.n_local // self.num_key_vlaue_heads
         self.head_dim = args.hidden_size // args.num_attention_heads
 
@@ -389,4 +388,4 @@ class MokioMindForCausalLM(PreTrainedModel, GenerationMixin):
         self.OUTPUT.__setattr__("logits", logits)
         self.OUTPUT.__setattr__("past_key_values", past_key_values)
 
-        return self.OUTPUT
+        return CausalLMOutputWithPast(logits=logits, past_key_values=past_key_values, hidden_states=hidden_states)

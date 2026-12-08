@@ -35,6 +35,18 @@ created: 2026-12-04
 ## 4. 前馈网络、正则化与训练工程
 - [[Learn/FFN前馈网络与SwiGLU|FFN 前馈网络与 SwiGLU]] —— 静态知识库、激活函数演进（Sigmoid/ReLU/SiLU）与 `8/3` 升维黄金比例
 - [[Learn/Dropout与过拟合正则化|Dropout 随机失活与过拟合]] —— 训练绑沙袋防抱大腿 vs 推理全员满血上阵
-- *待解锁*：`MoE 混合专家前馈网络与整网组装（Block & CausalLM）`
-- *待解锁*：`Tokenizer（BPE）与自回归错位数据集（Shift-by-1）`
-- *待解锁*：`交叉熵损失（MLE）、AdamW 与预训练循环`
+- *代码已完成，理论待复盘*：`整网组装（Block / register_buffer / Weight Tying 权重共享）`
+- *代码已完成，理论待复盘*：`Tokenizer 特殊符号（BOS/EOS/PAD）、-100 掩码与自回归错位（Shift-by-1）`
+- *待解锁*：`交叉熵损失（MLE）、AdamW 与预训练循环（trainer_pertrain.py）`
+- *进阶选修*：`MoE 混合专家前馈网络`
+
+---
+
+## 5. 代码手搓进度看板
+- [x] `MokioMindConfig` & `RMSNorm`（`model/model.py`）
+- [x] `RoPE` & `YaRN` 旋转频率预计算与旋转注入（`model/model.py`）
+- [x] `Attention`（GQA + KV Cache + FlashAttention / 手写因果掩码）（`model/model.py`）
+- [x] `FeedForward`（`SwiGLU` 门控前馈网络）（`model/model.py`）
+- [x] `MokioMindBlock` / `MokioMindModel` / `MokioMindForCausalLM`（约 `25.83M` 参数，前向传播已跑通！）
+- [x] `PretrainDataset` 预训练数据集初版（`dataset/lm_dataset.py`，待修缩进与安装 `datasets`）
+- [ ] `trainer/trainer_ulits.py` & `trainer/trainer_pertrain.py`（预训练工具与训练主循环）
