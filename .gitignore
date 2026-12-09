@@ -21,6 +21,7 @@ wheels/
 out/
 checkpoints/
 swanlog/
+.hf_cache/
 
 # datasets (keep tiny smoke-test sample tracked)
 dataset/*.jsonl
