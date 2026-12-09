@@ -7,9 +7,12 @@ __package__ = "trainer"
 ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 sys.path.append(ROOT_DIR)
 import ast
+import csv
+from datetime import datetime
 import operator
 import random
 import re
+import time
 import math
 import numpy as np
 import torch
@@ -142,6 +145,269 @@ def lm_checkpoint(lm_config, weight='full_sft', model=None, optimizer=None, epoc
         return None
 
 
+# ======== 训练输出目录 (<年月日>-<第几次>) 与权重定位 ========
+_RUN_DIR_PATTERN = re.compile(r"^(\d{8})-(\d+)$")
+
+
+def create_run_dir(base_out_dir: str, date_str: str = None) -> str:
+    """在 base_out_dir 下自动创建形如 20261209-1, 20261209-2 的当次训练专属目录（兼容 DDP 多卡同步）。"""
+    norm_base = os.path.normpath(base_out_dir)
+    # 如果传入的已经是 <年月日>-<第几次> 目录，则直接使用，不再嵌套
+    if _RUN_DIR_PATTERN.match(os.path.basename(norm_base)):
+        if is_main_process():
+            os.makedirs(norm_base, exist_ok=True)
+        return norm_base
+
+    chosen_dir = None
+    if is_main_process():
+        os.makedirs(norm_base, exist_ok=True)
+        today = date_str or datetime.now().strftime("%Y%m%d")
+        max_idx = 0
+        for entry in os.listdir(norm_base):
+            full_entry = os.path.join(norm_base, entry)
+            if os.path.isdir(full_entry):
+                m = _RUN_DIR_PATTERN.match(entry)
+                if m and m.group(1) == today:
+                    max_idx = max(max_idx, int(m.group(2)))
+        chosen_dir = os.path.join(norm_base, f"{today}-{max_idx + 1}")
+        os.makedirs(chosen_dir, exist_ok=True)
+
+    if dist.is_initialized():
+        obj_list = [chosen_dir]
+        dist.broadcast_object_list(obj_list, src=0)
+        chosen_dir = obj_list[0]
+
+    return chosen_dir
+
+
+def resolve_weight_path(save_dir: str, weight_filename: str) -> str:
+    """优先从 save_dir 下最新的 <年月日>-<第几次> 子目录定位权重，若无则回退到 save_dir 根目录。"""
+    direct_path = os.path.join(save_dir, weight_filename)
+    if _RUN_DIR_PATTERN.match(os.path.basename(os.path.normpath(save_dir))):
+        return direct_path
+
+    if os.path.isdir(save_dir):
+        candidates = []
+        for entry in os.listdir(save_dir):
+            m = _RUN_DIR_PATTERN.match(entry)
+            if m:
+                candidate_file = os.path.join(save_dir, entry, weight_filename)
+                if os.path.isfile(candidate_file):
+                    candidates.append(((int(m.group(1)), int(m.group(2))), candidate_file))
+        if candidates:
+            candidates.sort(key=lambda item: item[0], reverse=True)
+            return candidates[0][1]
+
+    return direct_path
+
+
+def _is_notebook_kernel() -> bool:
+    """检测当前是否运行在 Jupyter / Google Colab / Kaggle 等交互式 Notebook 内核中。"""
+    try:
+        from IPython import get_ipython
+
+        ip = get_ipython()
+        if ip is None:
+            return False
+        cls_name = ip.__class__.__name__
+        mod_name = ip.__class__.__module__
+        if "google.colab" in mod_name or cls_name == "ZMQInteractiveShell":
+            return True
+        return "IPKernelApp" in ip.config
+    except Exception:
+        return False
+
+
+# ======== 训练 Loss & LR 记录与双图绘制 ========
+class TrainingMetricsRecorder:
+    """记录每步的 Loss 和学习率，支持本地保存双子图及在 Jupyter/Colab 单元格内实时动态刷新。"""
+
+    def __init__(self, history=None):
+        # 每条记录为 dict: {"step": int, "epoch": int, "loss": float, "lr": float}
+        self.history = list(history) if history else []
+        self._in_notebook = _is_notebook_kernel()
+        self._display_handle = None
+        self._display_id = f"mokiomind_live_plot_{int(time.time() * 1000)}"
+        self._last_plot_ts = 0.0
+
+    def record(self, step: int, epoch: int, loss: float, lr: float):
+        self.history.append(
+            {
+                "step": int(step),
+                "epoch": int(epoch),
+                "loss": float(loss),
+                "lr": float(lr),
+            }
+        )
+
+    def save_csv(self, csv_path: str):
+        if not self.history:
+            return
+        tmp_path = csv_path + ".tmp"
+        with open(tmp_path, "w", newline="", encoding="utf-8") as f:
+            writer = csv.DictWriter(f, fieldnames=["step", "epoch", "loss", "lr"])
+            writer.writeheader()
+            writer.writerows(self.history)
+        os.replace(tmp_path, csv_path)
+
+    def plot(self, save_path: str, title: str = "MokioMind Training"):
+        if not self.history:
+            return
+
+        import matplotlib
+        matplotlib.use("Agg")
+        import matplotlib.pyplot as plt
+        from matplotlib import font_manager
+        from matplotlib.ticker import ScalarFormatter
+
+        cjk_candidates = [
+            "Microsoft YaHei",
+            "SimHei",
+            "PingFang SC",
+            "Noto Sans CJK SC",
+            "Noto Sans CJK JP",
+            "WenQuanYi Micro Hei",
+            "Source Han Sans CN",
+            "Droid Sans Fallback",
+            "Arial Unicode MS",
+        ]
+        available_fonts = {f.name for f in font_manager.fontManager.ttflist}
+        matched_cjk = [f for f in cjk_candidates if f in available_fonts]
+        has_cjk = len(matched_cjk) > 0
+
+        # Colab 原生 Linux 环境默认通常无中文字体：有中文字体时用中文标签，无中文字体时自动切英文防乱码方框
+        plt.rcParams["font.sans-serif"] = matched_cjk + ["DejaVu Sans"]
+        plt.rcParams["axes.unicode_minus"] = False
+
+        steps = [item["step"] for item in self.history]
+        losses = [item["loss"] for item in self.history]
+        lrs = [item["lr"] for item in self.history]
+
+        fig, (ax_loss, ax_lr) = plt.subplots(1, 2, figsize=(13, 5.2), dpi=180)
+        if not has_cjk:
+            # 将可能含中文的默认标题转为纯英文，避免 Colab 上出现 □□□ 方框
+            title = re.sub(r"[^\x00-\x7F]+", "Training Monitor", title).strip()
+        fig.suptitle(title, fontsize=13, fontweight="bold", y=0.98)
+
+        # ---- 左图：Loss 曲线（原始波动 + EMA 平滑趋势） ----
+        raw_label = "Step Loss（原始）" if has_cjk else "Raw Step Loss"
+        ema_label = "Loss（EMA 平滑趋势）" if has_cjk else "Loss (EMA Smoothed)"
+        if len(steps) >= 8:
+            ax_loss.plot(
+                steps,
+                losses,
+                color="#60a5fa",
+                alpha=0.35,
+                linewidth=1.0,
+                label=raw_label,
+            )
+            ema_losses = []
+            ema_val = losses[0]
+            smoothing = 0.9 if len(steps) >= 30 else 0.7
+            for val in losses:
+                ema_val = smoothing * ema_val + (1.0 - smoothing) * val
+                ema_losses.append(ema_val)
+            ax_loss.plot(
+                steps,
+                ema_losses,
+                color="#1d4ed8",
+                linewidth=2.0,
+                label=ema_label,
+            )
+        else:
+            ax_loss.plot(
+                steps,
+                losses,
+                color="#1d4ed8",
+                marker="o",
+                markersize=4,
+                linewidth=2.0,
+                label="Step Loss",
+            )
+
+        loss_title = (
+            f"Loss 收敛曲线（初值: {losses[0]:.4f} → 末值: {losses[-1]:.4f}，最低: {min(losses):.4f}）"
+            if has_cjk
+            else f"Training Loss (Start: {losses[0]:.4f} -> End: {losses[-1]:.4f}, Min: {min(losses):.4f})"
+        )
+        step_xlabel = "Step（训练步数）" if has_cjk else "Training Step"
+        ax_loss.set_title(loss_title, fontsize=10.5)
+        ax_loss.set_xlabel(step_xlabel)
+        ax_loss.set_ylabel("Loss")
+        ax_loss.grid(True, linestyle="--", alpha=0.35)
+        ax_loss.legend(frameon=True, fontsize=9)
+
+        # ---- 右图：Learning Rate 变化曲线 ----
+        marker_style = "o" if len(steps) < 8 else None
+        ax_lr.plot(
+            steps,
+            lrs,
+            color="#d97706",
+            marker=marker_style,
+            markersize=4,
+            linewidth=2.0,
+            label="Learning Rate",
+        )
+        ax_lr.fill_between(steps, lrs, color="#f59e0b", alpha=0.12)
+        lr_title = (
+            f"学习率（LR）调度曲线（峰值: {max(lrs):.2e} → 末值: {lrs[-1]:.2e}）"
+            if has_cjk
+            else f"Learning Rate Schedule (Peak: {max(lrs):.2e} -> End: {lrs[-1]:.2e})"
+        )
+        ax_lr.set_title(lr_title, fontsize=10.5)
+        ax_lr.set_xlabel(step_xlabel)
+        ax_lr.set_ylabel("Learning Rate")
+        formatter = ScalarFormatter(useMathText=True)
+        formatter.set_scientific(True)
+        formatter.set_powerlimits((0, 0))
+        ax_lr.yaxis.set_major_formatter(formatter)
+        ax_lr.grid(True, linestyle="--", alpha=0.35)
+        ax_lr.legend(frameon=True, fontsize=9)
+
+        fig.tight_layout(rect=[0, 0, 1, 0.94])
+        root_no_ext, ext = os.path.splitext(save_path)
+        tmp_img = f"{root_no_ext}.tmp{ext or '.png'}"
+        fig.savefig(tmp_img, bbox_inches="tight")
+        plt.close(fig)
+        os.replace(tmp_img, save_path)
+
+    def _refresh_notebook_display(self, img_path: str):
+        """在 Jupyter / Colab 输出区原地刷新双曲线图（不清空下方的训练文字日志）。"""
+        if not self._in_notebook or not os.path.isfile(img_path):
+            return
+        try:
+            from IPython.display import Image as IPyImage, display
+
+            img_obj = IPyImage(filename=img_path)
+            if self._display_handle is None:
+                self._display_handle = display(img_obj, display_id=self._display_id)
+            else:
+                self._display_handle.update(img_obj)
+        except Exception:
+            pass
+
+    def save_all(
+        self,
+        run_dir: str,
+        title: str = "MokioMind Training",
+        min_interval_sec: float = 0.0,
+        refresh_notebook: bool = True,
+    ) -> str:
+        now = time.time()
+        img_path = os.path.join(run_dir, "loss_lr_curve.png")
+        if min_interval_sec > 0 and (now - self._last_plot_ts) < min_interval_sec:
+            return img_path
+
+        os.makedirs(run_dir, exist_ok=True)
+        csv_path = os.path.join(run_dir, "train_metrics.csv")
+        self.save_csv(csv_path)
+        self.plot(img_path, title=title)
+        self._last_plot_ts = time.time()
+        if refresh_notebook:
+            self._refresh_notebook_display(img_path)
+        return img_path
+
+
 # ======== 模型初始化 ========
 def init_model(lm_config, from_weight='pretrain', tokenizer_path=os.path.join(ROOT_DIR, 'model'), save_dir=os.path.join(ROOT_DIR, 'out'), device='cuda'):
     tokenizer = AutoTokenizer.from_pretrained(tokenizer_path)
@@ -149,7 +415,9 @@ def init_model(lm_config, from_weight='pretrain', tokenizer_path=os.path.join(RO
 
     if from_weight!= 'none':
         moe_suffix = '_moe' if lm_config.use_moe else ''
-        weight_path = f'{save_dir}/{from_weight}_{lm_config.hidden_size}{moe_suffix}.pth'
+        weight_filename = f'{from_weight}_{lm_config.hidden_size}{moe_suffix}.pth'
+        weight_path = resolve_weight_path(save_dir, weight_filename)
+        Logger(f'加载基础权重: {weight_path}')
         weights = torch.load(weight_path, map_location=device)
         model.load_state_dict(weights, strict=False)
 

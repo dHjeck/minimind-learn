@@ -5,7 +5,7 @@ import numpy as np
 import torch
 from transformers import AutoTokenizer, AutoModelForCausalLM, TextStreamer
 from model.model import MokioMindConfig, MokioMindForCausalLM
-from trainer.trainer_utils import setup_seed
+from trainer.trainer_utils import setup_seed, resolve_weight_path
 
 warnings.filterwarnings("ignore")
 
@@ -24,7 +24,9 @@ def init_model(args):
             )
         )
         moe_suffix = "_moe" if hasattr(args, "use_moe") and args.use_moe else ""
-        ckp = f"./{args.save_dir}/{args.weight}_{args.hidden_size}{moe_suffix}.pth"
+        weight_filename = f"{args.weight}_{args.hidden_size}{moe_suffix}.pth"
+        ckp = resolve_weight_path(f"./{args.save_dir}", weight_filename)
+        print(f"📂 加载模型权重: {ckp}")
         model.load_state_dict(
             torch.load(ckp, map_location=args.device), strict=True
         )  # ！修正：原strict=False会静默忽略丢失/多余的权重键

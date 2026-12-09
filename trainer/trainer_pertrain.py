@@ -28,6 +28,8 @@ from trainer.trainer_utils import (  # 训练工具函数
     setup_seed,
     init_model,
     SkipBatchSampler,
+    create_run_dir,
+    TrainingMetricsRecorder,
 )
 
 # 忽略警告信息，保持输出清洁
@@ -66,6 +68,14 @@ def train_epoch(epoch, loader, iters, start_step=0, wandb=None):
 
         scaler.scale(loss).backward()
 
+        if is_main_process():
+            metrics_recorder.record(
+                step=epoch * iters + step,
+                epoch=epoch + 1,
+                loss=loss.item() * args.accumulation_steps,
+                lr=optimizer.param_groups[-1]["lr"],
+            )
+
         if step % args.accumulation_steps == 0:
             # scaler.unscale_(): 还原梯度的真实值
             scaler.unscale_(optimizer)
@@ -97,14 +107,25 @@ def train_epoch(epoch, loader, iters, start_step=0, wandb=None):
                     {"loss": current_loss, "lr": current_lr, "epoch_Time": eta_min}
                 )
 
+            # 每次打印日志时同步刷新 Loss & LR 双图（如果在 Jupyter/Colab 内核中则原地实时更新画面）
+            if is_main_process():
+                metrics_recorder.save_all(
+                    run_dir,
+                    title=f"MokioMind {args.save_weight} 训练监控 ({run_name})",
+                    min_interval_sec=0.0 if step == iters else 2.0,
+                )
+
         if (step % args.save_interval == 0 or step == iters) and is_main_process():
             model.eval()  # 切换到评估模式
 
-            # 构建保存路径
+            # 构建保存路径（保存到本次训练专属目录 out/<年月日>-<第几次>/ 下）
             moe_suffix = (
                 "_moe" if hasattr(lm_config, "use_moe") and lm_config.use_moe else ""
             )
-            ckp = f"{args.save_dir}/{args.save_weight}_{lm_config.hidden_size}{moe_suffix}.pth"
+            ckp = os.path.join(
+                run_dir,
+                f"{args.save_weight}_{lm_config.hidden_size}{moe_suffix}.pth",
+            )
 
             # 📚 分布式模型保存知识点
             # DDP模型需要通过.module访问真正的模型
@@ -118,6 +139,12 @@ def train_epoch(epoch, loader, iters, start_step=0, wandb=None):
             state_dict = {k: v.half() for k, v in state_dict.items()}
             torch.save(state_dict, ckp)
 
+            # 刷新当前目录的 Loss & LR 双图及 CSV 明细
+            metrics_recorder.save_all(
+                run_dir,
+                title=f"MokioMind {args.save_weight} 训练监控 ({run_name})",
+            )
+
             # 保存完整训练状态
             lm_checkpoint(
                 lm_config,
@@ -129,6 +156,8 @@ def train_epoch(epoch, loader, iters, start_step=0, wandb=None):
                 step=step,
                 wandb=wandb,
                 save_dir=os.path.join(ROOT_DIR, "checkpoints"),
+                run_dir=run_dir,
+                metrics_history=metrics_recorder.history,
             )
 
             model.train()  # 恢复训练模式
@@ -209,8 +238,8 @@ if __name__ == "__main__":
         "--wandb_project", type=str, default="MokioMind-Pretrain", help="wandb项目名"
     )
 
-    # 解析命令行参数
-    args = parser.parse_args()
+    # 解析命令行参数（使用 parse_known_args 兼容在 Jupyter / Colab 单元格内直接运行）
+    args, _ = parser.parse_known_args()
 
     # ========== 1. 初始化环境和随机种子 ==========
     """
@@ -253,6 +282,19 @@ if __name__ == "__main__":
         if args.from_resume == 1
         else None
     )
+
+    # 创建或恢复本次训练专属目录：out/<年月日>-<第几次>
+    if ckp_data and ckp_data.get("run_dir"):
+        run_dir = ckp_data["run_dir"]
+        if is_main_process():
+            os.makedirs(run_dir, exist_ok=True)
+    else:
+        run_dir = create_run_dir(args.save_dir)
+    run_name = os.path.basename(os.path.normpath(run_dir))
+    metrics_recorder = TrainingMetricsRecorder(
+        ckp_data.get("metrics_history") if ckp_data else None
+    )
+    Logger(f"📁 本次训练输出目录: {run_dir}")
 
     # ========== 3. 设置混合精度 ==========
     """
@@ -364,3 +406,11 @@ if __name__ == "__main__":
                 pin_memory=True,
             )
             train_epoch(epoch, loader, len(loader), 0, wandb)
+
+    if is_main_process():
+        chart_path = metrics_recorder.save_all(
+            run_dir,
+            title=f"MokioMind {args.save_weight} 训练监控 ({run_name})",
+        )
+        Logger(f"✅ 训练结束！模型权重与 Loss/LR 双图已保存至: {run_dir}")
+        Logger(f"📊 Loss & LR 曲线图: {chart_path}")
