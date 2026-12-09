@@ -12,3 +12,12 @@ wheels/
 
 # Obsidian dynamic workspace state
 .obsidian/workspace.json
+
+# Jupyter Notebook checkpoints
+.ipynb_checkpoints/
+
+# model files
+*.pth
+
+# datasets
+dataset/*.jsonl
