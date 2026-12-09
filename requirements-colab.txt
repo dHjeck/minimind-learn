@@ -1,0 +1,5 @@
+# Google Colab 专用轻量依赖（Colab 已预装对应驱动的 GPU 版 torch / numpy / matplotlib，无需覆盖重装）
+transformers>=4.45.0
+datasets>=2.20.0
+swanlab>=0.3.0
+matplotlib>=3.8.0

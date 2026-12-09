@@ -16,8 +16,12 @@ wheels/
 # Jupyter Notebook checkpoints
 .ipynb_checkpoints/
 
-# model files
+# model & training outputs
 *.pth
+out/
+checkpoints/
+swanlog/
 
-# datasets
+# datasets (keep tiny smoke-test sample tracked)
 dataset/*.jsonl
+!dataset/pretrain_tiny_test.jsonl

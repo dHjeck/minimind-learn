@@ -76,7 +76,7 @@ def train_epoch(epoch, loader, iters, start_step=0, wandb=None):
                 lr=optimizer.param_groups[-1]["lr"],
             )
 
-        if step % args.accumulation_steps == 0:
+        if step % args.accumulation_steps == 0 or step == iters:
             # scaler.unscale_(): 还原梯度的真实值
             scaler.unscale_(optimizer)
 
@@ -155,7 +155,7 @@ def train_epoch(epoch, loader, iters, start_step=0, wandb=None):
                 epoch=epoch,
                 step=step,
                 wandb=wandb,
-                save_dir=os.path.join(ROOT_DIR, "checkpoints"),
+                save_dir=args.checkpoint_dir,
                 run_dir=run_dir,
                 metrics_history=metrics_recorder.history,
             )
@@ -169,6 +169,12 @@ if __name__ == "__main__":
     # ========== 基础训练参数 ==========
     parser.add_argument(
         "--save_dir", type=str, default=os.path.join(ROOT_DIR, "out"), help="模型保存目录"
+    )
+    parser.add_argument(
+        "--checkpoint_dir",
+        type=str,
+        default=os.path.join(ROOT_DIR, "checkpoints"),
+        help="断点续训状态保存目录（Colab 上可指向 Google Drive 防掉线丢失）",
     )
     parser.add_argument(
         "--save_weight", default="pretrain", type=str, help="保存权重的前缀名"
@@ -277,7 +283,7 @@ if __name__ == "__main__":
     # 如果开启了断点续训，尝试加载之前的训练状态
     ckp_data = (
         lm_checkpoint(
-            lm_config, weight=args.save_weight, save_dir=os.path.join(ROOT_DIR, "checkpoints")
+            lm_config, weight=args.save_weight, save_dir=args.checkpoint_dir
         )
         if args.from_resume == 1
         else None
@@ -310,7 +316,7 @@ if __name__ == "__main__":
     # 📚 上下文管理器知识点
     # CPU不支持autocast，使用nullcontext作为空操作
     autocast_ctx = (
-        nullcontext() if device_type == "cpu" else torch.cuda.amp.autocast(dtype=dtype)
+        nullcontext() if device_type == "cpu" else torch.amp.autocast("cuda", dtype=dtype)
     )
 
     # ========== 4. 配置WandB实验跟踪 ==========
@@ -346,13 +352,15 @@ if __name__ == "__main__":
     - 缩放器: 混合精度训练的梯度缩放
     """
     # 初始化模型和分词器
-    model, tokenizer = init_model(lm_config, args.from_weight, device=args.device)
+    model, tokenizer = init_model(
+        lm_config, args.from_weight, save_dir=args.save_dir, device=args.device
+    )
 
     train_ds = PretrainDataset(args.data_path, tokenizer, max_length=args.max_seq_len)
 
     train_sampler = DistributedSampler(train_ds) if dist.is_initialized() else None
 
-    scaler = torch.cuda.amp.GradScaler(enabled=(args.dtype == "float16"))
+    scaler = torch.amp.GradScaler("cuda", enabled=(device_type == "cuda" and args.dtype == "float16"))
 
     optimizer = optim.AdamW(model.parameters(), lr=args.learning_rate)
 

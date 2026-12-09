@@ -1,4 +1,5 @@
 import argparse
+import os
 import random
 import warnings
 import numpy as np
@@ -25,7 +26,7 @@ def init_model(args):
         )
         moe_suffix = "_moe" if hasattr(args, "use_moe") and args.use_moe else ""
         weight_filename = f"{args.weight}_{args.hidden_size}{moe_suffix}.pth"
-        ckp = resolve_weight_path(f"./{args.save_dir}", weight_filename)
+        ckp = resolve_weight_path(args.save_dir, weight_filename)
         print(f"📂 加载模型权重: {ckp}")
         model.load_state_dict(
             torch.load(ckp, map_location=args.device), strict=True
@@ -43,7 +44,9 @@ def init_model(args):
             apply_lora(model)
             load_lora(
                 model,
-                f"./{args.save_dir}/lora/{args.lora_weight}_{args.hidden_size}.pth",
+                os.path.join(
+                    args.save_dir, "lora", f"{args.lora_weight}_{args.hidden_size}.pth"
+                ),
             )
     else:
         model = AutoModelForCausalLM.from_pretrained(
