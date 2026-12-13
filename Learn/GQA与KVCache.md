@@ -86,6 +86,7 @@ flowchart TD
 ---
 
 ## 相关笔记
+- 前沿工业界进阶（从 GQA 到 MLA / 稀疏注意力 / SSD 卸载）：[[Learn/KVCache前沿优化与MFlashKV|KV Cache 四大优化流派与 MiniMax MFlashKV 论文精读]]
 - 残差相加背后的原理：[[Learn/残差连接与ResNet思想|残差连接（ResNet 思想：原稿打补丁与梯度高速公路）]]
 - 注意力公式与双 Softmax 辨析：[[Learn/Self-Attention缩放点积注意力|Self-Attention（缩放点积注意力与因果掩码）]]
 - 四个投影线性层的底层机制：[[Learn/线性层与大模型参数本质|线性层（nn.Linear）与大模型参数本质]]

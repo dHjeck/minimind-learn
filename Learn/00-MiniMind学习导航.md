@@ -44,11 +44,16 @@ created: 2026-12-04
 
 ---
 
-## 5. 代码手搓进度看板
+## 5. 前沿架构与论文精读拓展
+- [[Learn/KVCache前沿优化与MFlashKV|KV Cache 四大优化流派与 MiniMax MFlashKV 论文精读]] —— 稀疏 Indexer 提前 2 层预取、`4 KiB` SSD 页对齐与延迟隐藏不等式
+
+---
+
+## 6. 代码手搓进度看板
 - [x] `MokioMindConfig` & `RMSNorm`（`model/model.py`）
 - [x] `RoPE` & `YaRN` 旋转频率预计算与旋转注入（`model/model.py`）
 - [x] `Attention`（GQA + KV Cache + FlashAttention / 手写因果掩码）（`model/model.py`）
 - [x] `FeedForward`（`SwiGLU` 门控前馈网络）（`model/model.py`）
 - [x] `MokioMindBlock` / `MokioMindModel` / `MokioMindForCausalLM`（`25.83M` 参数 + 自回归错位交叉熵损失）
 - [x] `PretrainDataset` 预训练数据集与 Tokenizer 对接（`dataset/lm_dataset.py`）
-- [x] `trainer/trainer_utils.py` & `trainer/trainer_pertrain.py`（预训练全链路已在微型测试集跑通！）
+- [x] `trainer/trainer_utils.py` & `trainer/trainer_pertrain.py` & `eval.py`（已在 Colab 完成全量预训练并验证效果！）
