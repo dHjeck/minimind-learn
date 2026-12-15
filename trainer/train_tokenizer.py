@@ -4,11 +4,11 @@ import os
 import json
 from tokenizers import decoders, models, pre_tokenizers, trainers, Tokenizer
 
-DATA_PATH = '../dataset/sft_t2t_mini.jsonl'
-TOKENIZER_DIR = '../model_learn_tokenizer/'
-VOCAB_SIZE = 6400
+DATA_PATH = f'D:/Project/minimind-o-learn/dataset/pretrain_t2t.jsonl'
+TOKENIZER_DIR = 'D:/Project/minimind-o-learn/model_learn_tokenizer_32768/'
+VOCAB_SIZE = 32768
 SPECIAL_TOKENS_NUM = 36
-MAX_LINES = 0  # 0 表示读取全部；设为正数则只取前 N 条（快速试跑）
+MAX_LINES = 200000  # 0 表示读取全部；设为正数则只取前 N 条（快速试跑）
 
 def get_texts(data_path, max_lines=MAX_LINES):
     """逐行产出用于训练 BPE 的文本，兼容两种主线数据格式。
