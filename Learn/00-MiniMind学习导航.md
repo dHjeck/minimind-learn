@@ -14,8 +14,9 @@ created: 2026-12-04
 
 ---
 
-## 1. 宏观架构
+## 1. 宏观架构与训练全景
 - [[Learn/大模型架构|大模型架构：从标准 Transformer 到现代 LLM（Decoder-Only）]]
+- [[Learn/大语言模型训练阶段与微调全景|大语言模型训练全景：四大成长阶段（Pretrain/SFT/DPO/RL）与微调手法（Full vs LoRA）]]
 
 ## 2. 深层稳定双基石：归一化（Normalization）与残差连接
 - [[Learn/BatchNorm|BatchNorm（批归一化）]] —— 跨样本按列，CV 常用
@@ -51,4 +52,6 @@ created: 2026-12-04
 - [x] `FeedForward`（`SwiGLU` 门控前馈网络）（`model/model.py`）
 - [x] `MokioMindBlock` / `MokioMindModel` / `MokioMindForCausalLM`（`25.83M` 参数 + 自回归错位交叉熵损失）
 - [x] `PretrainDataset` 预训练数据集与 Tokenizer 对接（`dataset/lm_dataset.py`）
-- [x] `trainer/trainer_utils.py` & `trainer/trainer_pertrain.py`（预训练全链路已在微型测试集跑通！）
+- [x] `trainer/trainer_utils.py` & `trainer/trainer_pertrain.py`（已在 AutoDL 4090 上完成 `25.83M` 预训练，Loss 收敛至 `2.20`！）
+- [x] `trainer/train_tokenizer.py`（亲手训练 BPE 分词器，完成 `6400` vs `32768` 词表压缩率实验）
+- [ ] `SFT（有监督指令微调）`（进行中 📍）
