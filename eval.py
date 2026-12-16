@@ -35,7 +35,7 @@ def init_model(args):
         # 按需延迟导入 LoRA（未使用 LoRA 时无需依赖 model.model_lora）
         if args.lora_weight != "None":
             try:
-                from model.model_lora import apply_lora, load_lora
+                from model.model import apply_lora, load_lora
             except ModuleNotFoundError as e:
                 raise ModuleNotFoundError(
                     "当前尚未创建 model/model_lora.py，无法加载 LoRA 权重；"
