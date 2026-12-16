@@ -17,6 +17,7 @@ created: 2026-12-04
 ## 1. 宏观架构与训练全景
 - [[Learn/大模型架构|大模型架构：从标准 Transformer 到现代 LLM（Decoder-Only）]]
 - [[Learn/大语言模型训练阶段与微调全景|大语言模型训练全景：四大成长阶段（Pretrain/SFT/DPO/RL）与微调手法（Full vs LoRA）]]
+- [[Learn/SFT数据集与稀疏标签掩码|SFT 数据集与稀疏标签掩码（SFTDataset 逐行拆解）]] —— 模板拼串防接缝错位、滑框抠标签、Function Calling 注入与双掩码分工
 - [[Learn/LoRA低秩自适应微调|LoRA（低秩自适应微调）：串联相乘归零与反向点火玄机、闭包挂载实现]]
 
 ## 2. 深层稳定双基石：归一化（Normalization）与残差连接
