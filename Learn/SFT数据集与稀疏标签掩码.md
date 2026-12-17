@@ -67,9 +67,9 @@ labels终态:[-100,        -100, -100,-100, -100,      -100,-100,        -100,  
 
 ## 3. 代码里的 3 个关键语法与数据工程细节
 
-### ① `tools` 提取与 Function Calling 工具调用（第 162~173 行）
-- **Python 倒装三元表达式语法**：被格式化折成多行的 `结果A if (安检1 and 安检2 and dict.get("functions")) else None` 本质就是一行三元表达式（把条件成立时要取的值放在 `if` 前面，用 `.get()` 安全探路防止普通对话缺键报 `KeyError`）。
-- **业务作用**：HuggingFace 的 `apply_chat_template` 默认只读 `role` 和 `content`。把第 0 条 `system` 里夹带的 `"functions"` 工具列表掏出来传给专用参数 `tools=tools`，才能激活 `tokenizer_config.json` 模板里的 `{%- if tools %}` 分支，在 `system` 开头印上 `<tools>...</tools>` 工具说明书（同样被标为 `-100` 只读不背），教会模型在 `assistant` 里按 `<tool_call>` JSON 格式调用外部工具。
+### ① `tools` 提取与 Function Calling 工具调用（第 160~183 行）
+- **PyArrow JSON 反序列化兼容（`sft_t2t` 实战踩坑修复）**：由于 HuggingFace `datasets` 底层的 PyArrow 要求列结构严格对齐，真实 `sft_t2t` 数据集常把异构嵌套的 `system.tools`（或旧版 `functions`）以及 `assistant.tool_calls` 序列化成了 **JSON 字符串**。若直接原样丢给 Jinja2 `chat_template`，模板 `{% for tool in tools %}` 会把字符串拆成单个字符遍历导致 `UndefinedError` 崩溃！因此需先判断 `isinstance(..., str)` 并用 `json.loads(...)` 还原回 Python 列表（无 `tool_calls` 时及时 `.pop` 清理空字段）。
+- **业务作用**：HuggingFace 的 `apply_chat_template` 默认只读 `role` 和 `content`。把第 0 条 `system` 里夹带的工具列表掏出来传给专用参数 `tools=tools`，才能激活 `tokenizer_config.json` 模板里的 `{%- if tools %}` 分支，在 `system` 开头印上 `<tools>...</tools>` 工具说明书（同样被标为 `-100` 只读不背），教会模型在 `assistant` 里按 `<tool_call>` JSON 格式调用外部工具。
 
 ### ② 超长截断 `[:max_length]` 与补齐 `[pad] * 差额`（第 221~222 行）
 - **列表乘法补齐巧思**：`[pad_id] * (max_length - len(input_ids))` 利用 Python 列表乘整数 `N` 重复元素的特性——短了就自动复制对应个数的 `<pad>`，刚好满员就乘 `0` 变空列表 `[]`，无需写 `if` 即可保证所有样本严格等长（才能在 `DataLoader` 里叠成 `[B, L]` 矩阵）。
