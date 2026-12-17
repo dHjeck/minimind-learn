@@ -20,6 +20,7 @@ created: 2026-12-04
 - [[Learn/SFT数据集与稀疏标签掩码|SFT 数据集与稀疏标签掩码（SFTDataset 逐行拆解）]] —— 模板拼串防接缝错位、滑框抠标签、Function Calling 注入与双掩码分工
 - [[Learn/LoRA低秩自适应微调|LoRA（低秩自适应微调）：串联相乘归零与反向点火玄机、闭包挂载实现]]
 - [[Learn/人类偏好对齐与PPO强化学习|人类偏好对齐（Alignment）：RLHF、PPO 四大金刚、策略梯度裁剪与逐词功劳分配]]
+- [[Learn/DPO直接偏好优化与长度偏差|DPO 直接偏好优化、Loss 计算与长度偏差]] —— 用「北京」和「上海」看逐 Token 计分，手算原版求和与仓库取均值为何会给出相反排序
 
 ## 2. 深层稳定双基石：归一化（Normalization）与残差连接
 - [[Learn/BatchNorm|BatchNorm（批归一化）]] —— 跨样本按列，CV 常用
@@ -64,4 +65,5 @@ created: 2026-12-04
 - [x] `trainer/train_tokenizer.py`（亲手训练 BPE 分词器，完成 `6400` vs `32768` 词表压缩率实验）
 - [x] `model/model_lora.py`（手搓 LoRA 低秩外挂模块、动态挂载与独立权重存取）
 - [x] `trainer/train_full_sft.py`（修复 `SFTDataset` 工具调用反序列化，完成 `25.83M` Full SFT 训练与 `1024` 长上下文精修）
-- [ ] `偏好对齐实战（DPO / RLHF）`（理论已解锁 PPO 📍，下一步：DPO 原理与训练）
+- [x] 偏好对齐原理笔记（[[Learn/人类偏好对齐与PPO强化学习|RLHF 与 PPO]] · [[Learn/DPO直接偏好优化与长度偏差|DPO Loss 与长度偏差]]）
+- [ ] `偏好对齐实战（DPO / RLHF）`（下一步用 `trainer/train_DPO.py` 跑偏好对训练，观察 Loss 和回答长度）
