@@ -51,10 +51,11 @@ created: 2026-12-04
 - [[Learn/LoRA低秩自适应微调|LoRA（低秩自适应微调）]] —— `A` 随机 `B` 全零的串联归零与反向点火玄机、闭包挂载与零延迟合体
 - [[Learn/人类偏好对齐与PPO强化学习|人类偏好对齐（Alignment）与 PPO 强化学习]] —— 3H 原则、Reward 换头裁判、PPO 四大金刚、策略梯度裁剪与 Critic 逐词分锅
 - [[Learn/DPO直接偏好优化原理与实现|DPO（直接偏好优化）原理与代码实现]] —— 砍掉 Reward 与 Critic 省半显存、对数概率比公式、`torch.gather` 与长度平均防偏见
+- [[Learn/GRPO与后训练三兄弟终极辨析|GRPO 规则强化学习与后训练三兄弟（PPO / GRPO / DPO）终极防串台]] —— 组内平均替代 Critic、规则引擎判卷与大数定律洗冤
 
 ## 7. 前沿架构与顶会/大厂论文精读拓展
 - [[Learn/KVCache前沿优化与MFlashKV|KV Cache 四大优化流派与 MiniMax MFlashKV 论文精读]] —— 稀疏 Indexer 提前 2 层预取、`4 KiB` SSD 页对齐、延迟隐藏不等式与 KL 自蒸馏梯度隔离
-- *进阶选修待解锁*：`MoE（混合专家前馈网络）路由门控与负载均衡辅助损失`、`GRPO / R1 推理强化学习`
+- *进阶选修待解锁*：`MoE（混合专家前馈网络）路由门控与负载均衡辅助损失`
 
 ---
 
