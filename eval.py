@@ -71,7 +71,7 @@ def main():
     parser.add_argument("--save_dir", default="out", type=str, help="模型权重目录")
     parser.add_argument(
         "--weight",
-        default="pretrain",
+        default="full_sft",
         type=str,
         help="权重名称前缀（pretrain, full_sft, rlhf, reason, ppo_actor, grpo, spo）",
     )
@@ -114,12 +114,18 @@ def main():
     )
     parser.add_argument(
         "--temperature",
-        default=0.85,
+        default=0.7,
         type=float,
         help="生成温度，控制随机性（0-1，越大越随机）",
     )
     parser.add_argument(
         "--top_p", default=0.85, type=float, help="nucleus采样阈值（0-1）"
+    )
+    parser.add_argument(
+        "--repetition_penalty",
+        default=1.15,
+        type=float,
+        help="重复惩罚系数（1.0=不惩罚，小模型推荐 1.1~1.2 抑制车轱辘话）",
     )
     parser.add_argument(
         "--historys",
@@ -184,7 +190,7 @@ def main():
             eos_token_id=tokenizer.eos_token_id,
             top_p=args.top_p,
             temperature=args.temperature,
-            repetition_penalty=1.0,
+            repetition_penalty=args.repetition_penalty,
         )
         response = tokenizer.decode(
             generated_ids[0][len(inputs["input_ids"][0]) :], skip_special_tokens=True

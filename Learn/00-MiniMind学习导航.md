@@ -19,6 +19,7 @@ created: 2026-12-04
 - [[Learn/大语言模型训练阶段与微调全景|大语言模型训练全景：四大成长阶段（Pretrain/SFT/DPO/RL）与微调手法（Full vs LoRA）]]
 - [[Learn/SFT数据集与稀疏标签掩码|SFT 数据集与稀疏标签掩码（SFTDataset 逐行拆解）]] —— 模板拼串防接缝错位、滑框抠标签、Function Calling 注入与双掩码分工
 - [[Learn/LoRA低秩自适应微调|LoRA（低秩自适应微调）：串联相乘归零与反向点火玄机、闭包挂载实现]]
+- [[Learn/人类偏好对齐与PPO强化学习|人类偏好对齐（Alignment）：RLHF、PPO 四大金刚、策略梯度裁剪与逐词功劳分配]]
 
 ## 2. 深层稳定双基石：归一化（Normalization）与残差连接
 - [[Learn/BatchNorm|BatchNorm（批归一化）]] —— 跨样本按列，CV 常用
@@ -62,4 +63,5 @@ created: 2026-12-04
 - [x] `trainer/trainer_utils.py` & `trainer/trainer_pertrain.py`（已在 AutoDL 4090 上完成 `25.83M` 预训练，Loss 收敛至 `2.20`！）
 - [x] `trainer/train_tokenizer.py`（亲手训练 BPE 分词器，完成 `6400` vs `32768` 词表压缩率实验）
 - [x] `model/model_lora.py`（手搓 LoRA 低秩外挂模块、动态挂载与独立权重存取）
-- [ ] `SFT & LoRA 微调训练实战`（进行中 📍）
+- [x] `trainer/train_full_sft.py`（修复 `SFTDataset` 工具调用反序列化，完成 `25.83M` Full SFT 训练与 `1024` 长上下文精修）
+- [ ] `偏好对齐实战（DPO / RLHF）`（理论已解锁 PPO 📍，下一步：DPO 原理与训练）

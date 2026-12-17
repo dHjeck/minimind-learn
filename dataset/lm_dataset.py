@@ -1,4 +1,5 @@
 from torch.utils.data import Dataset
+import json
 import torch
 import os
 import random
@@ -152,22 +153,33 @@ class SFTDataset(Dataset):
         将多轮对话转换为模型输入的字符串。
 
         特点：
-        - 复制原始 conversations，防止修改原始数据。
-        - 检测 system 消息中是否携带 functions 字段（function calling 场景），
-          若有则透传给 apply_chat_template，生成标准 tool-use 格式的提示词。
+        - 逐条复制消息字典，防止修改原始数据。
+        - 兼容 sft_t2t 系列数据集：其中 system 的 tools（或旧版 functions）以及
+          assistant 的 tool_calls 为规避 PyArrow 异构嵌套限制而序列化成了 JSON 字符串，
+          需先反序列化为 Python 列表，否则 Jinja2 模板会按单个字符遍历字符串导致 Undefined 报错。
         - add_generation_prompt=False：不在末尾追加"请模型续写"的 prompt，
           因为训练时需要完整的 input+output 序列，而非开放续写。
         """
-        messages = conversations.copy()
-        tools = (
-            conversations[0]["functions"]
-            if (
-                conversations
-                and conversations[0]["role"] == "system"
-                and conversations[0].get("functions")
-            )
-            else None
-        )
+        messages = []
+        tools = None
+        for idx, msg in enumerate(conversations):
+            m = dict(msg)
+            if idx == 0 and m.get("role") == "system":
+                raw_tools = m.get("tools") or m.get("functions")
+                if raw_tools:
+                    tools = (
+                        json.loads(raw_tools)
+                        if isinstance(raw_tools, str)
+                        else raw_tools
+                    )
+            raw_tool_calls = m.get("tool_calls")
+            if raw_tool_calls:
+                if isinstance(raw_tool_calls, str):
+                    m["tool_calls"] = json.loads(raw_tool_calls)
+            else:
+                m.pop("tool_calls", None)
+            messages.append(m)
+
         return self.tokenizer.apply_chat_template(
             messages, tokenize=False, add_generation_prompt=False, tools=tools
         )
