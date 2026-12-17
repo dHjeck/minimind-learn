@@ -37,7 +37,7 @@ created: 2026-12-04
 - [[Learn/RoPE与YaRN|RoPE（旋转位置编码）与 YaRN 长度外推]] —— 绝对旋转点积出相对距离、高低频分治外推（附详细推导：[[docs/rope-and-multi-head-attention|RoPE 与多头注意力学习笔记]]）
 - [[Learn/GQA与KVCache|GQA（分组查询注意力）、KV Cache 与 Attention 完整 6 步流]] —— `8:2` 分组共享省 `3/4` 显存与 `repeat_kv` 对齐
 - [[Learn/FFN前馈网络与SwiGLU|FFN 前馈网络与 SwiGLU 门控机制]] —— 静态百科知识库、激活函数演进（Sigmoid / ReLU / SiLU）与 `8/3` 升维黄金比例
-- [[Learn/整网组装与推理采样解码策略|整网组装细节与推理采样解码策略]] —— Weight Tying 首尾权重共享、`register_buffer`、以及 `Temperature / Top-P / Repetition Penalty` 治复读
+- [[Learn/整网组装与推理采样解码策略|整网组装细节与推理采样解码策略]] —— Weight Tying、`register_buffer`、原生裸 `Logits` vs 外围三棒解码，以及 `Temperature / Top-P / Repetition Penalty` 治复读
 
 ## 5. 预训练工程与机器学习优化基石（`trainer/trainer_pertrain.py`）
 - [[Learn/交叉熵损失函数|交叉熵损失函数（Cross-Entropy）]] —— $-\ln(p)$ 扣分尺、开局 $\ln(6400)\approx 8.76$ 验算、`-100` 掩码与 Shift-by-1 错位预测
@@ -50,7 +50,7 @@ created: 2026-12-04
 - [[Learn/SFT数据集与稀疏标签掩码|SFT 数据集工程与稀疏标签掩码（SFTDataset 逐行拆解）]] —— 模板拼串防接缝错位、滑框抠标签、PyArrow 工具调用反序列化与双掩码分工
 - [[Learn/LoRA低秩自适应微调|LoRA（低秩自适应微调）]] —— `A` 随机 `B` 全零的串联归零与反向点火玄机、闭包挂载与零延迟合体
 - [[Learn/人类偏好对齐与PPO强化学习|人类偏好对齐（Alignment）与 PPO 强化学习]] —— 3H 原则、Reward 换头裁判、PPO 四大金刚、策略梯度裁剪与 Critic 逐词分锅
-- [[Learn/DPO直接偏好优化原理与实现|DPO（直接偏好优化）原理与代码实现]] —— 砍掉 Reward 与 Critic 省半显存、对数概率比公式、`torch.gather` 与长度平均防偏见
+- [[Learn/DPO直接偏好优化原理与实现|DPO（直接偏好优化）公式剥洋葱与代码逐行拆解]] —— 公式三步剥洋葱、`DPODataset` 空 `<think>` 95% 清洗与 `0/1` 掩码、`torch.gather` 及长度平均防偏见
 - [[Learn/GRPO与后训练三兄弟终极辨析|GRPO 规则强化学习与后训练三兄弟（PPO / GRPO / DPO）终极防串台]] —— 组内平均替代 Critic、规则引擎判卷与大数定律洗冤
 
 ## 7. 前沿架构与顶会/大厂论文精读拓展
