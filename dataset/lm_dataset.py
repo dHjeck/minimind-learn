@@ -192,27 +192,30 @@ class SFTDataset(Dataset):
         1. 初始化全 -100 的 labels，默认所有位置不计算 loss。
         2. 逐位扫描 input_ids，检测是否匹配 bos_id（assistant 回复起始）。
         3. 匹配到 bos_id 后，向后扫描直到找到 eos_id（回复结束）。
-        4. 将 [start, end+len(eos_id)) 区间内的 label 设为对应的 input_ids 值，
-           即这段 assistant 回复参与 loss 计算。
-        5. EOS token 本身也计入 label，让模型学会何时停止生成。
+        4. 监督回复正文及结束标记（EOS 和换行）。若结束标记被截断，保留已有内容。
+        5. 跳过回复中的 PAD 和右侧补齐的 PAD，这些位置保持 -100。
         6. 跳过已处理区间，继续扫描下一段 assistant 回复（支持多轮对话）。
         """
         labels = [-100] * len(input_ids)
+        limit = min(len(input_ids), self.max_length)
+        pad_id = self.tokenizer.pad_token_id
         i = 0
-        while i < len(input_ids):
+        while i < limit:
             if input_ids[i : i + len(self.bos_id)] == self.bos_id:
                 # 跳过 bos_id 本身，从 assistant 实际内容开始
                 start = i + len(self.bos_id)
                 end = start
                 # 向后扫描，找到 eos_id 的位置
-                while end < len(input_ids):
+                while end < limit:
                     if input_ids[end : end + len(self.eos_id)] == self.eos_id:
+                        end = min(end + len(self.eos_id), limit)
                         break
                     end += 1
-                # 将 assistant 回复（含 EOS）区间的 label 设为真实 token id
-                for j in range(start, min(end + len(self.eos_id), self.max_length)):
-                    labels[j] = input_ids[j]
-                i = end + len(self.eos_id) if end < len(input_ids) else len(input_ids)
+                # PAD 只屏蔽当前位置，不能截掉后面的有效回复。
+                for j in range(start, end):
+                    if input_ids[j] != pad_id:
+                        labels[j] = input_ids[j]
+                i = end
             else:
                 i += 1
         return labels

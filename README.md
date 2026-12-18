@@ -4,6 +4,8 @@
 
 从零实现一个约 **25.8M 参数** 的现代 Decoder-Only 小语言模型（RMSNorm + RoPE/YaRN + GQA + SwiGLU），并结合 Obsidian 卡片系统梳理机器学习与 NLP 底层原理。
 
+[项目文档](docs/README.md) · [SFT 标签与基础权重加载规则](docs/core/README.md)
+
 ---
 
 ## 目录结构
