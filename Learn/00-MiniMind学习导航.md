@@ -49,6 +49,7 @@ created: 2026-12-04
 ## 6. 后训练实战：SFT 指令微调、LoRA 与人类偏好对齐
 - [[Learn/SFT数据集与稀疏标签掩码|SFT 数据集工程与稀疏标签掩码（SFTDataset 逐行拆解）]] —— 模板拼串防接缝错位、滑框抠标签、PyArrow 工具调用反序列化与双掩码分工
 - [[Learn/LoRA低秩自适应微调|LoRA（低秩自适应微调）]] —— `A` 随机 `B` 全零的串联归零与反向点火玄机、闭包挂载与零延迟合体
+- [[Learn/PPO与DPO的Loss计算实例|PPO 与 DPO 的 Loss 逐步算例（无公式）]] —— 用「北京」和「上海」算出 DPO 的偏好损失，再看 PPO 如何从整句奖励得到每个 Token 的优势、裁剪后的损失与 Critic 误差
 - [[Learn/人类偏好对齐与PPO强化学习|人类偏好对齐（Alignment）与 PPO 强化学习]] —— 3H 原则、Reward 换头裁判、PPO 四大金刚、策略梯度裁剪与 Critic 逐词分锅
 - [[Learn/DPO直接偏好优化原理与实现|DPO 直接偏好优化原理与实现]] —— 公式图解、`DPODataset` 空 `<think>` 清洗、`0/1` 掩码、`torch.gather` 与有效长度归一化
 - [[Learn/DPO直接偏好优化与长度偏差|DPO Loss 手算与长度偏差]] —— 用「北京」和「上海」看逐 Token 计分，手算原版求和与仓库取均值为何会给出相反排序
@@ -69,7 +70,7 @@ created: 2026-12-04
 - [x] `trainer/train_tokenizer.py`（亲手训练 BPE 分词器，完成 `6400` vs `32768` 词表压缩率与流式解码实验）
 - [x] `model/model_lora.py`（手搓 LoRA 低秩外挂模块、动态挂载与独立权重存取）
 - [x] `trainer/train_full_sft.py` & `eval.py`（修复工具调用反序列化，完成 `25.83M` Full SFT 与 `1024` 长上下文精修，配置重复惩罚采样）
-- [x] 偏好对齐原理笔记（[[Learn/人类偏好对齐与PPO强化学习|RLHF 与 PPO]] · [[Learn/DPO直接偏好优化原理与实现|DPO 原理与实现]] · [[Learn/DPO直接偏好优化与长度偏差|DPO Loss 与长度偏差]] · [[Learn/GRPO与后训练三兄弟终极辨析|GRPO]]）
+- [x] 偏好对齐原理笔记（[[Learn/PPO与DPO的Loss计算实例|PPO 与 DPO 的 Loss 算例]] · [[Learn/人类偏好对齐与PPO强化学习|RLHF 与 PPO]] · [[Learn/DPO直接偏好优化原理与实现|DPO 原理与实现]] · [[Learn/DPO直接偏好优化与长度偏差|DPO Loss 与长度偏差]] · [[Learn/GRPO与后训练三兄弟终极辨析|GRPO]]）
 - [x] `trainer/train_DPO.py` & `trainer/train_PPO.py`（已加入 DPO 训练脚本与 PPO 草稿）
 - [ ] `偏好对齐实战（DPO / RLHF）`（用 `trainer/train_DPO.py` 跑偏好对训练，观察 Loss 和回答长度）
 - [ ] `MoE 进阶`（路由门控与负载均衡辅助损失）
