@@ -1,0 +1,12 @@
+﻿MokioMind SFT stopped checkpoint backup
+backup time: 2026-12-25 15:16:38
+source run dir: out\20261222-1
+stopped manually at saved step 24300/56608 (epoch 1 of planned 2), lr 3.24587e-05
+note: trained on sft_t2t_mini.jsonl from final pretrain base out/20261218-1; known quality caveats (identity still minimind, arithmetic unstable)
+git HEAD: de675cb
+
+full_sft_512.pth | bytes=58238871 | source mtime=2026-12-25 15:03:19 | stable=True | sha256 match=True | sha256=1CB671D06434B33D1BD323417646B03CA7D7563937E1A4021615370CA483BC5B
+checkpoints_full_sft_512.pth | bytes=58238107 | source mtime=2026-12-25 15:03:19 | stable=True | sha256 match=True | sha256=8359119A3C3A78C068D2C357CDB1FC23A1E915553D26E4288FACFCC09D0A8C6D
+full_sft_512_resume.pth | bytes=324396829 | source mtime=2026-12-25 15:03:20 | stable=True | sha256 match=True | sha256=EBB29442F9868158779FD78BA1ED69006E8FE8943FC2B8E47A9C7886012916C6
+train_metrics.csv | bytes=1203903 | source mtime=2026-12-25 15:03:19 | stable=True | sha256 match=True | sha256=EDE0EFC94344B683F180056E1B6E1F782F91A4C68DDE0BDC8E687745A5A5D81B
+loss_lr_curve.png | bytes=156834 | source mtime=2026-12-25 15:03:19 | stable=True | sha256 match=True | sha256=DD8786D2A43B8FBF8E4BE1681D67FE15E9D02BBBF73DBFC7102436284AFF7C02

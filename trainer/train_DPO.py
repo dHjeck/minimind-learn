@@ -27,6 +27,7 @@ from trainer.trainer_utils import (  # 训练工具函数
     setup_seed,
     init_model,
     SkipBatchSampler,
+    build_epoch_shuffled_indices,
 )
 
 
@@ -361,39 +362,38 @@ if __name__ == "__main__":
 
     # ========== 8. 开始训练 ==========
     for epoch in range(start_epoch, args.epochs):
-        train_sampler and train_sampler.set_epoch(epoch)
-        if epoch == start_epoch and start_step > 0:  # 第一个epoch且存在检查点
-            batch_sampler = SkipBatchSampler(
-                train_sampler or range(len(train_ds)), args.batch_size, start_step
-            )
-            loader = DataLoader(
-                train_ds,
-                batch_sampler=batch_sampler,
-                num_workers=args.num_workers,
-                pin_memory=True,
-            )
+        # 📚 采样顺序：DDP 用 DistributedSampler，单进程用按 epoch 固定种子的随机排列。
+        # 从头训练与断点续训共用同一随机顺序，SkipBatchSampler 只跳过已训练的批次，
+        # 修复旧逻辑 range(len(train_ds)) 在续训时退化为按文件顺序读取的问题。
+        if train_sampler is not None:
+            train_sampler.set_epoch(epoch)
+            epoch_indices = train_sampler
+        else:
+            epoch_indices = build_epoch_shuffled_indices(len(train_ds), epoch)
+
+        skip_batches = (
+            start_step if (epoch == start_epoch and start_step > 0) else 0
+        )
+        batch_sampler = SkipBatchSampler(
+            epoch_indices, args.batch_size, skip_batches
+        )
+        loader = DataLoader(
+            train_ds,
+            batch_sampler=batch_sampler,
+            num_workers=args.num_workers,
+            pin_memory=True,
+        )
+        if skip_batches > 0:
             Logger(
-                f"Epoch [{epoch + 1}/{args.epochs}]: 跳过前{start_step}个step，从step {start_step + 1}开始"
+                f"Epoch [{epoch + 1}/{args.epochs}]: 跳过前{skip_batches}个step，从step {skip_batches + 1}开始"
             )
-            train_epoch(
-                epoch,
-                loader,
-                len(loader) + start_step,
-                ref_model,
-                lm_config,
-                start_step,
-                wandb,
-                args.beta,
-            )
-        else:  # 默认从头开始
-            loader = DataLoader(
-                train_ds,
-                batch_size=args.batch_size,
-                shuffle=(train_sampler is None),
-                sampler=train_sampler,
-                num_workers=args.num_workers,
-                pin_memory=True,
-            )
-            train_epoch(
-                epoch, loader, len(loader), ref_model, lm_config, 0, wandb, args.beta
-            )
+        train_epoch(
+            epoch,
+            loader,
+            len(loader) + skip_batches,
+            ref_model,
+            lm_config,
+            skip_batches,
+            wandb,
+            args.beta,
+        )

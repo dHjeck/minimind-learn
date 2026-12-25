@@ -28,6 +28,7 @@ from trainer.trainer_utils import (  # 训练工具函数
     setup_seed,
     init_model,
     SkipBatchSampler,
+    build_epoch_shuffled_indices,
     create_run_dir,
     TrainingMetricsRecorder,
 )
@@ -383,37 +384,32 @@ if __name__ == "__main__":
         model = DistributedDataParallel(model, device_ids=[local_rank])
 
     for epoch in range(start_epoch, args.epochs):
-        # 📚 分布式采样器epoch设置
-        # 每个epoch设置不同的随机种子，确保数据顺序随机化
-        if train_sampler:
+        # 📚 采样顺序：DDP 用 DistributedSampler，单进程用按 epoch 固定种子的随机排列。
+        # 从头训练与断点续训共用同一随机顺序，SkipBatchSampler 只跳过已训练的批次，
+        # 修复旧逻辑 range(len(train_ds)) 在续训时退化为按文件顺序读取的问题。
+        if train_sampler is not None:
             train_sampler.set_epoch(epoch)
+            epoch_indices = train_sampler
+        else:
+            epoch_indices = build_epoch_shuffled_indices(len(train_ds), epoch)
 
-        # 📚 断点续训逻辑
-        if epoch == start_epoch and start_step > 0:  # 第一个epoch且存在检查点
-            # 使用跳批采样器，跳过已训练的数据
-            batch_sampler = SkipBatchSampler(
-                train_sampler or range(len(train_ds)), args.batch_size, start_step
-            )
-            loader = DataLoader(
-                train_ds,
-                batch_sampler=batch_sampler,
-                num_workers=args.num_workers,
-                pin_memory=True,
-            )
+        skip_batches = (
+            start_step if (epoch == start_epoch and start_step > 0) else 0
+        )
+        batch_sampler = SkipBatchSampler(
+            epoch_indices, args.batch_size, skip_batches
+        )
+        loader = DataLoader(
+            train_ds,
+            batch_sampler=batch_sampler,
+            num_workers=args.num_workers,
+            pin_memory=True,
+        )
+        if skip_batches > 0:
             Logger(
-                f"Epoch [{epoch + 1}/{args.epochs}]: 跳过前{start_step}个step，从step {start_step + 1}开始"
+                f"Epoch [{epoch + 1}/{args.epochs}]: 跳过前{skip_batches}个step，从step {skip_batches + 1}开始"
             )
-            train_epoch(epoch, loader, len(loader) + start_step, start_step, wandb)
-        else:  # 默认从头开始
-            loader = DataLoader(
-                train_ds,
-                batch_size=args.batch_size,
-                shuffle=(train_sampler is None),
-                sampler=train_sampler,
-                num_workers=args.num_workers,
-                pin_memory=True,
-            )
-            train_epoch(epoch, loader, len(loader), 0, wandb)
+        train_epoch(epoch, loader, len(loader) + skip_batches, skip_batches, wandb)
 
     if is_main_process():
         chart_path = metrics_recorder.save_all(

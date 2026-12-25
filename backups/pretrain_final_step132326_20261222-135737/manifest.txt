@@ -1,0 +1,12 @@
+﻿MokioMind pretrain FINAL backup
+backup time: 2026-12-22 13:57:37
+source run dir: out\20261218-1
+training: resumed pretrain run 20261218-1, final step 132326/132326, final lr 2e-05
+note: contains the weights produced BEFORE the resume-shuffle code fix; do not overwrite
+git HEAD: de675cb
+
+pretrain_512.pth | bytes=58238871 | source mtime=2026-12-22 13:15:27 | source stable=True | sha256 match=True | sha256=5C89E5E79EDA084B666F8590F647A2A8ABE7DD5ECF8057C1E52067AC24D0B282
+checkpoints_pretrain_512.pth | bytes=58238107 | source mtime=2026-12-22 13:15:28 | source stable=True | sha256 match=True | sha256=8A1F1ED50F3F1EDDEA55CC2C2011E32B5622AE574531B893A1CA24EC6F6902DC
+pretrain_512_resume.pth | bytes=330040029 | source mtime=2026-12-22 13:15:28 | source stable=True | sha256 match=True | sha256=C4E0D6F729A22B663BF0BDB6DBA359E475DC5C2538060FEFD0925C83AD9C8F5E
+train_metrics.csv | bytes=6659308 | source mtime=2026-12-22 13:15:30 | source stable=True | sha256 match=True | sha256=4D4AD4A14053C96C2010337442F7186CE8B994DFDFC149E798B564AB2BF02EC2
+loss_lr_curve.png | bytes=176663 | source mtime=2026-12-22 13:15:30 | source stable=True | sha256 match=True | sha256=97FE57087ADD1D64D199AA1CC984F317AB08024E92E60E56D331CEC6FA6C500C

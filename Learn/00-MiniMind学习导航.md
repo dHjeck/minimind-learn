@@ -57,6 +57,7 @@ created: 2026-12-04
 
 ## 7. 前沿架构与顶会/大厂论文精读拓展
 - [[Learn/KVCache前沿优化与MFlashKV|KV Cache 四大优化流派与 MiniMax MFlashKV 论文精读]] —— 稀疏 Indexer 提前 2 层预取、`4 KiB` SSD 页对齐、延迟隐藏不等式与 KL 自蒸馏梯度隔离
+- [[Learn/全双工交互与快慢双脑架构|全双工多模态交互与快慢双脑架构（Higgs Realtime Duplex × OpenAI Skydive）]] —— 数据处理不等式防坍缩、`160 ms` 单模型双轨并行、`DisplayFrameFence` 帧栅栏预瞄、`GRPO` 元认知委派与“自训快脑 + LoRA 慢脑”实战蓝图
 - *进阶选修待解锁*：`MoE（混合专家前馈网络）路由门控与负载均衡辅助损失`
 
 ---

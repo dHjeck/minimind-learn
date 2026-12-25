@@ -427,6 +427,20 @@ def init_model(lm_config, from_weight='pretrain', tokenizer_path=os.path.join(RO
     return model.to(device), tokenizer
 
 
+# ======== 每个 epoch 的确定性随机排列（保证断点续训仍按同一打乱顺序继续） ========
+def build_epoch_shuffled_indices(dataset_len: int, epoch: int, seed: int = 42) -> list:
+    """返回某个 epoch 的确定性随机索引排列。
+
+    单进程训练与断点续训共用同一份排列：
+    - 从头训练：SkipBatchSampler 从第 0 批开始遍历该排列；
+    - 断点续训：跳过的前 skip_batches 批正是之前已经训练过的数据，
+      剩余批次仍保持随机顺序，不会退化成按数据集原始顺序读取。
+    """
+    generator = torch.Generator()
+    generator.manual_seed(seed + epoch)
+    return torch.randperm(dataset_len, generator=generator).tolist()
+
+
 # ======== 跳过批次采样器 ========
 class SkipBatchSampler(Sampler):
     def __init__(self, sampler, batch_size, skip_batches=0):

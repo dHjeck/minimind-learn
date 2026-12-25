@@ -1,0 +1,9 @@
+﻿MokioMind pretrain backup
+backup time: 2026-12-21 17:36:38
+source run dir: out\20261218-1
+git HEAD: de675cb
+
+pretrain_512.pth | bytes=58238871 | source mtime=2026-12-21 17:34:58 | source stable=True | sha256 match=True | sha256=B899634FDBFFADFDD2A3D32ACA5672AD4C0B77592F3EC3891DE82D68A7213749
+pretrain_512_resume.pth | bytes=327849629 | source mtime=2026-12-21 17:34:59 | source stable=True | sha256 match=True | sha256=0C4BE0603F0FFE74894358A8E9F90E31C95A6255F843F593BBE3322047B6DD5B
+train_metrics.csv | bytes=4554239 | source mtime=2026-12-21 17:34:58 | source stable=True | sha256 match=True | sha256=2054A266560EA8052755405F0B4C90E800B94A114A3D7ABE0C48A7C6B75C2073
+loss_lr_curve.png | bytes=159215 | source mtime=2026-12-21 17:34:58 | source stable=True | sha256 match=True | sha256=CE01D3D95A7A8A84D986157819E161BDB3C1520F5598A23DCE5AD457AF0B9B1C
